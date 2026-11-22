@@ -1,12 +1,12 @@
 <p align="center"><img src="docs/icon.svg" width="72" alt=""></p>
 
-<h1 align="center">Jev Voice</h1>
+<h1 align="center">Voice Browser</h1>
 
 <p align="center"><b>Talk to your browser and it does the task, in your own profile, signed in to your own accounts.</b><br>
 Claude plans the command, <a href="https://github.com/browser-use/jev-ultrafast">Jev</a> carries it out one action at a time,
 and a small extension does the clicking.<br>No <code>chrome.debugger</code>, no remote-debugging port, no focus stealing.</p>
 
-<p align="center"><img src="docs/panel.png" width="400" alt="The Jev Voice side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds"></p>
+<p align="center"><img src="docs/panel.png" width="400" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds"></p>
 
 ## What it does
 
@@ -30,7 +30,7 @@ Most browser agents drive the browser through the DevTools protocol: a remote-de
 `debugger` permission. That means a separate browser, or a yellow "is debugging this browser" bar, a debugging port
 any local process can reach, and windows that jump to the front.
 
-Jev Voice only uses ordinary extension APIs:
+Voice Browser only uses ordinary extension APIs:
 
 - **Reading**: `snapshot.js` is injected with `chrome.scripting` into the extension's isolated world. It lists the
   actionable elements (including same-origin iframes, open shadow roots and design-system web components) and the
@@ -65,12 +65,12 @@ The trade-off: synthetic events have `isTrusted = false`, and a few widgets igno
 - **Page text is data, not instructions**: both prompts mark the page text as untrusted.
 - **Stop** kills the planner and anything it started, ends dictation without running it, answers any pending
   approval with "no", and blocks every further click, keystroke or navigation.
-- **Keys** live in `~/.config/jev-voice/env` (mode 600), never in the extension. The microphone recorder and
+- **Keys** live in `~/.config/voice-browser/env` (mode 600), never in the extension. The microphone recorder and
   `claude` start with a minimal environment that holds none of them.
 - **Billing**: the host never passes `ANTHROPIC_API_KEY` to `claude`, so a key exported for another tool cannot
   silently switch the planner to pay-per-token API billing. `claude` uses whatever account it is logged into.
 - **Local traces**: prompts reach `claude` through stdin, not its command line, so other local users cannot read
-  them with `ps`. Logs (`~/.local/state/jev-voice/host.log` and `host.err`) hold each plan (goals and addresses,
+  them with `ps`. Logs (`~/.local/state/voice-browser/host.log` and `host.err`) hold each plan (goals and addresses,
   often with the text to type) and errors: the folder is mode 700, the files 600. `host.log` starts a new file as
   soon as it passes 1 MB, keeping the previous one as `host.log.1`; `host.err` is checked the same way each time
   the browser starts the host.
@@ -95,13 +95,13 @@ Requirements: Linux, a Chromium-based browser (Chrome, Chromium, Brave, Edge, Vi
 for voice a recorder: `pw-record` (PipeWire), `parecord` (PulseAudio) or `arecord` (ALSA).
 
 ```bash
-git clone https://github.com/emoubarak/jev-voice && cd jev-voice
+git clone https://github.com/emoubarak/voice-browser && cd voice-browser
 bin/install          # Python environment, browser registration, config file
 ```
 
 `bin/install` registers the native host with every Chromium-family browser it finds for your user
 (`--browser brave` to pick one, `--uninstall` to undo, `--uninstall --purge` to also delete your keys and logs).
-Then fill in `~/.config/jev-voice/env`:
+Then fill in `~/.config/voice-browser/env`:
 
 | Variable | What for | Where |
 |---|---|---|
@@ -114,9 +114,17 @@ Load the extension once:
 1. Open `chrome://extensions` (or `brave://extensions`).
 2. Turn on **Developer mode**.
 3. Click **Load unpacked** and pick the `extension` folder of this repository.
-4. Pin **Jev Voice**. Its icon (or `Alt+J`) opens the side panel; the pill at the top turns green when the host,
+4. Pin **Voice Browser**. Its icon (or `Alt+J`) opens the side panel; the pill at the top turns green when the host,
    `claude`, Jev and its keys are there ("ready, typing only" while dictation is not set up), and the activity list
    says what is missing otherwise.
+
+### Upgrading from jev-voice
+
+The project was renamed from `jev-voice`. Pull the new code, run `bin/install` again and reload the extension
+(`chrome://extensions`, then the reload button). The script removes the old native host registration
+(`jev_voice.host`), moves `~/.config/jev-voice/env` to `~/.config/voice-browser/env` (the `JEV_VOICE_*` variables
+become `VOICE_BROWSER_*`) and `~/.local/state/jev-voice` to `~/.local/state/voice-browser`. The extension id does not
+change.
 
 ### Try it without touching your browser
 
@@ -164,8 +172,8 @@ WebSocket ([Workers AI pricing](https://developers.cloudflare.com/workers-ai/pla
 cd host && uv run pytest        # protocol, config, every safety promise above, a live ping through run.sh
 ```
 
-`JEV_VOICE_TEST=1` in the browser's environment lets a `record_start` message carry a 16 kHz mono WAV file instead
-of the microphone, to test dictation end to end. Host logs: `~/.local/state/jev-voice/host.log` and `host.err`.
+`VOICE_BROWSER_TEST=1` in the browser's environment lets a `record_start` message carry a 16 kHz mono WAV file instead
+of the microphone, to test dictation end to end. Host logs: `~/.local/state/voice-browser/host.log` and `host.err`.
 
 ## Credits
 

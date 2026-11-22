@@ -1,7 +1,7 @@
 [project]
-name = "jev-voice-host"
+name = "voice-browser-host"
 version = "0.1.0"
-description = "Native Messaging host of the Jev Voice browser extension."
+description = "Native Messaging host of the Voice Browser browser extension."
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [

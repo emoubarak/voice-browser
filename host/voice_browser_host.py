@@ -1,4 +1,4 @@
-"""Jev Voice local host (the extension's Native Messaging host).
+"""Voice Browser local host (the extension's Native Messaging host).
 
 Pipeline: microphone -> live transcription (Cloudflare Workers AI, Deepgram nova-3) -> plan by `claude -p` (the
 official Claude Code CLI, under the account it is logged into) -> each sub-goal is carried out by the Jev loop
@@ -6,7 +6,7 @@ official Claude Code CLI, under the account it is logged into) -> each sub-goal 
 without remote debugging.
 
 Native Messaging protocol: JSON messages prefixed by their length (4 bytes, native byte order). Nothing else may be
-written to stdout: logs go to $XDG_STATE_HOME/jev-voice/host.log.
+written to stdout: logs go to $XDG_STATE_HOME/voice-browser/host.log.
 """
 
 import hashlib
@@ -28,8 +28,8 @@ import wave
 from pathlib import Path
 from urllib.parse import urlparse
 
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "jev-voice"
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "jev-voice" / "env"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "voice-browser"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voice-browser" / "env"
 LOG_LIMIT = 1_000_000  # bytes; the previous log is kept once as host.log.1
 _LOG = None
 
@@ -334,7 +334,7 @@ def run_goal(browser, goal, settings, step_no):
 
 # ---------------------------------------------------------------- plan and answer: claude -p
 def find_claude():
-    return os.environ.get("JEV_VOICE_CLAUDE") or shutil.which("claude") or str(Path.home() / ".local/bin/claude")
+    return os.environ.get("VOICE_BROWSER_CLAUDE") or shutil.which("claude") or str(Path.home() / ".local/bin/claude")
 
 
 PLAN_SCHEMA = {
@@ -723,7 +723,7 @@ def main():
         elif kind == "record_start":
             if recorder and recorder.thread.is_alive():
                 continue
-            wav = msg.get("wav") if os.environ.get("JEV_VOICE_TEST") else None  # a WAV file: tests only
+            wav = msg.get("wav") if os.environ.get("VOICE_BROWSER_TEST") else None  # a WAV file: tests only
             recorder = Recorder(msg.get("settings", {}), wav)
             send({"type": "recording", "on": True})
         elif kind == "record_stop":

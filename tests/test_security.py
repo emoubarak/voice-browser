@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "host"))
 
-import jev_voice_host as host  # noqa: E402
+import voice_browser_host as host  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -70,7 +70,7 @@ def test_stop_kills_the_planner(fresh_state, tmp_path, monkeypatch):
     slow = tmp_path / "claude"
     slow.write_text("#!/bin/sh\nsleep 30\n")
     slow.chmod(0o755)
-    monkeypatch.setenv("JEV_VOICE_CLAUDE", str(slow))
+    monkeypatch.setenv("VOICE_BROWSER_CLAUDE", str(slow))
     threading.Timer(0.3, host.STOP.set).start()
     started = time.monotonic()
     with pytest.raises(host.Stopped):
@@ -233,7 +233,7 @@ import json, sys
 print(json.dumps({{"structured_output": {{"answer": sys.stdin.read()}}, "argv": sys.argv}}))
 """)
     fake.chmod(0o755)
-    monkeypatch.setenv("JEV_VOICE_CLAUDE", str(fake))
+    monkeypatch.setenv("VOICE_BROWSER_CLAUDE", str(fake))
     prompt = "my private command and the text of my inbox"
     out, _ = host.claude_json(prompt, host.ANSWER_SCHEMA, "sonnet")
     assert out["answer"] == prompt
@@ -248,7 +248,7 @@ sys.stdin.read()
 print(json.dumps({{"structured_output": {{"answer": json.dumps(sorted(os.environ))}}}}))
 """)
     fake.chmod(0o755)
-    monkeypatch.setenv("JEV_VOICE_CLAUDE", str(fake))
+    monkeypatch.setenv("VOICE_BROWSER_CLAUDE", str(fake))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     monkeypatch.setenv("TYPESAFE_API_KEY", "ts-test")
     out, _ = host.claude_json("hi", host.ANSWER_SCHEMA, "sonnet")

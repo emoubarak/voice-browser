@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "host"))
 
-import jev_voice_host as host  # noqa: E402
+import voice_browser_host as host  # noqa: E402
 
 
 def test_frames_round_trip():

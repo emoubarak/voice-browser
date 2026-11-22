@@ -1,7 +1,7 @@
-// Jev Voice side panel: the interface, and the agent's "hands". The local host (Native Messaging) decides;
+// Voice Browser side panel: the interface, and the agent's "hands". The local host (Native Messaging) decides;
 // this panel reads pages and acts in them with chrome.scripting: no remote debugging, no focus stealing.
 const $ = id => document.getElementById(id);
-const HOST = 'jev_voice.host';
+const HOST = 'ai.voicebrowser.host';
 let port = null, recording = false, running = false, voiceReady = true, lastTab = null, myWindow = null, t0 = 0, retry = 1500;
 
 // ------------------------------------------------------------------ settings
@@ -65,7 +65,7 @@ async function onHost(m, from) {
       $('host').textContent = !ok ? 'incomplete' : voice ? 'ready' : 'ready, typing only';
       $('host').className = 'pill ' + (ok ? 'ok' : 'bad');
       voiceReady = voice; $('mic').disabled = !voice || running; $('mic').title = voice ? '' : 'Dictation is not set up (see the activity list)';
-      if (!m.claude) log('claude CLI not found (set JEV_VOICE_CLAUDE in the config file)', 'err');
+      if (!m.claude) log('claude CLI not found (set VOICE_BROWSER_CLAUDE in the config file)', 'err');
       if (!m.jev) log('jev-ultrafast is not installed: run bin/install', 'err');
       if (missing.length) log('Missing keys: ' + missing.join(', '), 'err');
       if (!m.recorder) log('Dictation off: no recorder found (pw-record, parecord or arecord). Typed commands work.');

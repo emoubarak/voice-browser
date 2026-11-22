@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the Jev Voice native host: Python environment, browser registration, config file.
+# Install the Voice Browser native host: Python environment, browser registration, config file.
 #
 #   bin/install                      register with every Chromium-family browser found for this user
 #   bin/install --browser brave      only this one (chrome, chromium, brave, edge, vivaldi); repeatable
@@ -10,10 +10,13 @@
 #   bin/install --uninstall --purge  also delete the keys file and the logs
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-NAME=jev_voice.host
+NAME=ai.voicebrowser.host
+OLD_NAME=jev_voice.host   # name used before the rename to Voice Browser: removed on install and uninstall
 BROWSERS="" PROFILES="" ID="" UNINSTALL="" PURGE=""
-CONF="${XDG_CONFIG_HOME:-$HOME/.config}/jev-voice/env"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/jev-voice"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/voice-browser/env"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/voice-browser"
+OLD_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/jev-voice/env"
+OLD_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/jev-voice"
 
 need() { [ -n "$2" ] || { echo "$1 needs a value (see --help)" >&2; exit 2; }; }
 while [ $# -gt 0 ]; do
@@ -62,14 +65,27 @@ done
 unset IFS
 
 if [ -n "$UNINSTALL" ]; then
-  IFS='|'; for d in $TARGETS; do [ -n "$d" ] && rm -f "$d/NativeMessagingHosts/$NAME.json" && echo "removed: $d/NativeMessagingHosts/$NAME.json"; done
+  IFS='|'; for d in $TARGETS; do
+    [ -n "$d" ] || continue
+    rm -f "$d/NativeMessagingHosts/$NAME.json" && echo "removed: $d/NativeMessagingHosts/$NAME.json"
+    [ -f "$d/NativeMessagingHosts/$OLD_NAME.json" ] && rm -f "$d/NativeMessagingHosts/$OLD_NAME.json" && echo "removed: $d/NativeMessagingHosts/$OLD_NAME.json"
+  done
   if [ -n "$PURGE" ]; then
-    rm -f "$CONF" && rmdir "$(dirname "$CONF")" 2>/dev/null; rm -rf "$STATE"
-    echo "removed: $CONF and $STATE"
+    rm -f "$CONF" "$OLD_CONF"; rmdir "$(dirname "$CONF")" "$(dirname "$OLD_CONF")" 2>/dev/null; rm -rf "$STATE" "$OLD_STATE"
+    echo "removed: $CONF and $STATE (and the pre-rename jev-voice folders, if any)"
   elif [ -f "$CONF" ]; then
     echo "kept: $CONF (your API keys; delete it, or run again with --purge)"
   fi
   exit 0
+fi
+
+# Coming from the pre-rename install (jev-voice): move the keys file (renaming JEV_VOICE_* variables) and the logs.
+if [ ! -e "$CONF" ] && [ -f "$OLD_CONF" ]; then
+  mkdir -p "$(dirname "$CONF")" && (umask 077 && sed 's/JEV_VOICE_/VOICE_BROWSER_/g' "$OLD_CONF" >"$CONF") \
+    && rm -f "$OLD_CONF" && rmdir "$(dirname "$OLD_CONF")" 2>/dev/null; echo "migrated: $OLD_CONF -> $CONF"
+fi
+if [ ! -e "$STATE" ] && [ -d "$OLD_STATE" ]; then
+  mkdir -p "$(dirname "$STATE")" && mv "$OLD_STATE" "$STATE" && echo "migrated: $OLD_STATE -> $STATE"
 fi
 
 # Python environment of the host.
@@ -91,9 +107,10 @@ IFS='|'
 for d in $TARGETS; do
   [ -z "$d" ] && continue
   mkdir -p "$d/NativeMessagingHosts"
+  [ -f "$d/NativeMessagingHosts/$OLD_NAME.json" ] && rm -f "$d/NativeMessagingHosts/$OLD_NAME.json" && echo "removed (old name): $d/NativeMessagingHosts/$OLD_NAME.json"
   python3 -c "
 import json, sys
-json.dump({'name': sys.argv[1], 'description': 'Jev Voice local host', 'path': sys.argv[2], 'type': 'stdio',
+json.dump({'name': sys.argv[1], 'description': 'Voice Browser local host', 'path': sys.argv[2], 'type': 'stdio',
            'allowed_origins': ['chrome-extension://%s/' % sys.argv[3]]}, open(sys.argv[4], 'w'), indent=2)
 " "$NAME" "$ROOT/host/run.sh" "$ID" "$d/NativeMessagingHosts/$NAME.json"
   echo "registered: $d/NativeMessagingHosts/$NAME.json"
