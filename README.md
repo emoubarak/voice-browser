@@ -2,9 +2,13 @@
 
 <h1 align="center">Voice Browser</h1>
 
-<p align="center"><b>Talk to your browser and it does the task, in your own profile, signed in to your own accounts.</b><br>
-Claude plans the command, <a href="https://github.com/browser-use/jev-ultrafast">Jev</a> carries it out one action at a time,
-and a small extension does the clicking.<br>No <code>chrome.debugger</code>, no remote-debugging port, no focus stealing.</p>
+<p align="center"><b>A Chromium side panel that carries out spoken or typed commands in your own signed-in browser, for Linux users with a Claude Code account.</b></p>
+
+<p align="center">[![tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)</p>
+
+Claude plans the command, <a href="https://github.com/browser-use/jev-ultrafast">Jev</a> carries it out one action at a
+time, and the extension does the clicking, without <code>chrome.debugger</code>, a remote-debugging port or focus
+changes.
 
 <p align="center"><img src="docs/panel.png" width="400" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds"></p>
 
@@ -19,8 +23,8 @@ You say (or type) *"open Wikipedia, search for Ada Lovelace and tell me her year
    select, scroll. The extension performs it in the page.
 4. **Answer**: if you asked for information, Claude reads the final page and answers in the panel.
 
-Everything happens in the browser you already use, so the agent sees what you see: your logins, your cookies, your
-language settings. That is the point, and also why it asks you before anything irreversible.
+Commands run in the browser you already use, with your logins, cookies and language settings. Clicks that look
+irreversible wait for your approval.
 
 <p align="center"><img src="docs/architecture.svg" alt="Architecture: microphone, live transcript and claude -p plan in the local host; the Jev loop asks the extension side panel to observe and act in your tab"></p>
 
@@ -42,7 +46,7 @@ Voice Browser only uses ordinary extension APIs:
 - **Tabs**: new tabs open in the background (`active: false`). Nothing comes to the front unless you click
   **Show the tab**.
 
-The trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore them (see Limits).
+Trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore them (see Limits).
 
 ## Safety
 
@@ -50,8 +54,7 @@ The trade-off: synthetic events have `isTrusted = false`, and a few widgets igno
   (send, post, reply, share, buy, pay, order, book, donate, subscribe, submit, confirm, accept, allow, authorize,
   install, approve, merge, invite, transfer, cancel, delete, discard, move to trash, close account, and their main
   French, German and Spanish equivalents) waits for **Approve** or **Decline** in the panel. Nouns used as
-  navigation links ("Order history", "Payments", "Mes commandes", "Bestellungen") and cookie banners ("Accept all",
-  "Tout accepter") do not ask. It is a word list, not a guarantee: a button labelled with none of these words is
+  navigation links ("Order history", "Payments") and cookie banners ("Accept all") do not ask. It is a word list, not a guarantee: a button labelled with none of these words is
   clicked without asking. You can turn it off in Settings.
 - **Approval before opening another site**: the planner reads the start of your tab, so a crafted page could try to
   make it open an address that carries that text somewhere else. An address opens without asking only on the site
@@ -169,8 +172,11 @@ WebSocket ([Workers AI pricing](https://developers.cloudflare.com/workers-ai/pla
 ## Development
 
 ```bash
-cd host && uv run pytest        # protocol, config, every safety promise above, a live ping through run.sh
+cd host && uv run pytest        # protocol, config, safety checks, a ping through run.sh
 ```
+
+The tests use no network or API key once `uv` has installed the dependencies. The extension's page reading and
+clicking, the planner's answers and Jev's decisions have no automated test. GitHub Actions runs the suite on Python 3.12.
 
 `VOICE_BROWSER_TEST=1` in the browser's environment lets a `record_start` message carry a 16 kHz mono WAV file instead
 of the microphone, to test dictation end to end. Host logs: `~/.local/state/voice-browser/host.log` and `host.err`.
