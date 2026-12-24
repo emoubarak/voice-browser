@@ -7,7 +7,7 @@
 #                                    detected browsers; add --browser to register with both)
 #   bin/install --extension-id ID    allow another extension id (if you removed "key" from the manifest)
 #   bin/install --uninstall          remove the registrations written by this script (keeps your keys)
-#   bin/install --uninstall --purge  also delete the keys file and the logs
+#   bin/install --uninstall --purge  also delete the keys, the settings and the logs
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 NAME=ai.voicebrowser.host
@@ -72,10 +72,11 @@ if [ -n "$UNINSTALL" ]; then
     [ -f "$d/NativeMessagingHosts/$OLD_NAME.json" ] && rm -f "$d/NativeMessagingHosts/$OLD_NAME.json" && echo "removed: $d/NativeMessagingHosts/$OLD_NAME.json"
   done
   if [ -n "$PURGE" ]; then
-    rm -f "$CONF" "$OLD_CONF"; rmdir "$(dirname "$CONF")" "$(dirname "$OLD_CONF")" 2>/dev/null; rm -rf "$STATE" "$OLD_STATE"
-    echo "removed: $CONF and $STATE (and the pre-rename jev-voice folders, if any)"
-  elif [ -f "$CONF" ]; then
-    echo "kept: $CONF (your API keys; delete it, or run again with --purge)"
+    rm -f "$CONF" "$OLD_CONF" "$CONF_DIR/secrets.env" "$CONF_DIR/config.toml"; rmdir "$(dirname "$CONF")" "$(dirname "$OLD_CONF")" 2>/dev/null || true  # set -e: a folder may be absent
+    rm -rf "$STATE" "$OLD_STATE"
+    echo "removed: the keys and settings in $CONF_DIR, and $STATE (and the pre-rename jev-voice folders, if any)"
+  elif [ -f "$CONF" ] || [ -f "$CONF_DIR/secrets.env" ]; then
+    echo "kept: $CONF_DIR (your API keys and settings; delete it, or run again with --purge)"
   fi
   exit 0
 fi

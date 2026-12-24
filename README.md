@@ -85,9 +85,9 @@ Trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore t
 | Service | When | What it receives |
 |---|---|---|
 | Cloudflare Workers AI | while you dictate | your microphone audio |
-| Your engine's provider (Anthropic with the `claude` adapter) | once per command, once more for an answer | your command; the URL, title and first 600 characters of your tab; for an answer, the final page's URL, title and up to 6,000 characters of its visible text |
+| Your engine's provider (none for a local endpoint) | once per command, once more for an answer | your command; the URL, title and first 600 characters of your tab; for an answer, the final page's URL, title and up to 6,000 characters of its visible text |
 | TypeSafe | every Jev decision | the step's goal; the page URL, title and up to 6,000 characters of visible text; the list of actionable elements with their labels and current field values (password, file and hidden inputs are never listed); the last 10 actions, including text typed |
-| Your text model (OpenRouter by default) | every time Jev types into a field | the step's goal; the field's label and value; the page title and up to 6,000 characters of visible text; the last 6 actions |
+| Your text model (`TEXT_MODEL_*`, else your engine) | every time Jev types into a field | the step's goal; the field's label and value; the page title and up to 6,000 characters of visible text; the last 6 actions |
 
 Nothing is sent anywhere else, and the extension itself makes no network requests.
 

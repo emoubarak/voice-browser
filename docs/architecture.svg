@@ -44,8 +44,8 @@
   <text class="s" x="268" y="134">Cloudflare Workers AI</text>
 
   <rect class="accent" x="40" y="176" width="390" height="76" rx="10"/>
-  <text class="t" x="58" y="206">Plan: claude -p</text>
-  <text class="s" x="58" y="228">your Claude Code login, low effort, no tools: 1 or 2 narrow goals,</text>
+  <text class="t" x="58" y="206">Plan: your engine</text>
+  <text class="s" x="58" y="228">CLI agent with tools off, or OpenAI endpoint: 1 or 2 goals,</text>
   <text class="s" x="58" y="244">which tab, and the question to answer at the end</text>
 
   <rect class="accent" x="40" y="280" width="390" height="80" rx="10"/>

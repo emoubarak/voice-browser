@@ -2,6 +2,8 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -92,3 +94,27 @@ def test_the_engine_can_decide_but_only_among_what_the_page_offers(home):
     command_engine(home, '{"operation": "CLICK", "target": "7"}')
     with pytest.raises(ValueError, match="nothing done"):
         host.engine_choose("")(page, "search", [])
+
+
+def test_upgrading_fills_each_missing_text_model_setting(home):
+    (home / "env").write_text("OPENROUTER_API_KEY=or\nTEXT_MODEL=my/model\n")
+    migrate(home)
+    keys = host.parse_env_file((home / "env").read_text())
+    assert keys["TEXT_MODEL"] == "my/model" and keys["TEXT_MODEL_API_KEY"] == "or"
+    assert keys["TEXT_MODEL_BASE_URL"] == "https://openrouter.ai/api/v1"
+
+
+def test_a_broken_config_is_reported_not_fatal(home):
+    (home / "config.toml").write_text("[engine\n")
+    pong = host.health()
+    assert pong["claude"] is False and "config.toml" in pong["error"]
+
+
+def test_purge_removes_the_keys_and_the_settings(tmp_path):
+    folder = tmp_path / "conf"
+    folder.mkdir()
+    for name in ("env", "secrets.env", "config.toml"):
+        (folder / name).write_text("x=1\n")
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"], "VOICE_BROWSER_HOME": str(folder)}
+    subprocess.run([str(ROOT / "bin/install"), "--uninstall", "--purge"], env=env, check=True, capture_output=True)
+    assert not folder.exists()

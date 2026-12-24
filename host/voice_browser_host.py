@@ -788,12 +788,20 @@ def health():
     except Exception as e:
         log("jev import", e)
         jev = False
-    current = planner.engine()
+    error = ""
+    try:  # a broken config.toml is reported to the panel, it must not end the host
+        current = planner.engine()
+        decided = planner.decision_type()
+        voice = planner.speech_provider() == "cloudflare"
+        models = planner.models(current)
+    except Exception as e:
+        log("config", e)
+        current, decided, voice, models, error = {}, "", False, [], str(e)
     kind = current.get("type")
     keys = {n: bool(os.environ.get(n)) for n in REQUIRED_KEYS}
     if current:
         keys["TEXT_MODEL_API_KEY"] = True  # the engine writes the typed text without one
-    if current and planner.decision_type() == "engine":
+    if current and decided == "engine":
         keys["TYPESAFE_API_KEY"] = True
     if kind == "claude":
         ready = os.path.exists(find_claude())
@@ -801,10 +809,9 @@ def health():
         ready = bool(current.get("command") and shutil.which(current["command"][0]))
     else:
         ready = kind == "openai" and bool(current.get("base_url") and current.get("model"))
-    voice = planner.speech_provider() == "cloudflare"
-    return {"type": "pong", "keys": keys,
+    return {"type": "pong", "keys": keys, "error": error,
             "voice_keys": {n: bool(os.environ.get(n)) and voice for n in VOICE_KEYS},
-            "claude": ready, "engine": kind or "", "models": planner.models(current), "jev": jev,
+            "claude": ready, "engine": kind or "", "models": models, "jev": jev,
             "recorder": bool(recorder_command())}
 
 

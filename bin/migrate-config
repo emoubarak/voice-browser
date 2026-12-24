@@ -44,13 +44,15 @@ def migrate(folder: Path) -> str:
     old = values(env.read_text())
     upgraded = '\n# written when upgrading: this install planned with Claude Code\n[engine]\ntype = "claude"\n'
     config.write_text(TEMPLATE + upgraded)
-    if old.get("OPENROUTER_API_KEY") and not old.get("TEXT_MODEL") and not old.get("TEXT_MODEL_API_KEY"):
+    key = old.get("OPENROUTER_API_KEY")
+    implicit = {"TEXT_MODEL_API_KEY": key, "TEXT_MODEL_BASE_URL": "https://openrouter.ai/api/v1",
+                "TEXT_MODEL": "inception/mercury-2.5", "TEXT_MODEL_REASONING": "none"}  # each was a default on its own
+    missing = [f"{name}={value}" for name, value in implicit.items() if key and not old.get(name)]
+    if missing:
         env.chmod(0o600)
         with env.open("a") as handle:
             handle.write("\n# written when upgrading: the text model this install used without saying so\n"
-                         f"TEXT_MODEL_API_KEY={old['OPENROUTER_API_KEY']}\n"
-                         "TEXT_MODEL_BASE_URL=https://openrouter.ai/api/v1\n"
-                         "TEXT_MODEL=inception/mercury-2.5\nTEXT_MODEL_REASONING=none\n")
+                         + "\n".join(missing) + "\n")
     return f"config written: {config} (upgrade: Claude Code stays the engine)"
 
 
