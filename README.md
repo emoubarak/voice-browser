@@ -91,24 +91,6 @@ Trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore t
 
 Nothing is sent anywhere else, and the extension itself makes no network requests.
 
-## Scope
-
-- Owns: turning a spoken or typed command into actions in your own browser tab, with approval before clicks that look irreversible.
-- Does not: enter passwords, solve captchas, read images or canvas, or run without the `claude` CLI, a TypeSafe key and a text model key.
-- Works with Cloudflare Workers AI for dictation if its keys are set. Without them, type the commands.
-
-## Data sources
-
-External pages checked 2026-12-24.
-
-- Page content: your open tab, read by the extension. No single API covers any site you are signed in to. Automating a site can break its terms and get your account restricted: check them before using it there.
-- Voice: your microphone, sent to the [Workers AI API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)).
-- Plan and answer: the official [`claude -p`](https://code.claude.com/docs/en/headless) mode of Claude Code.
-- Each action: [TypeSafe API](https://docs.typesafe.ai/introduction/quickstart.md).
-- Typed text: any OpenAI-compatible endpoint, [OpenRouter](https://openrouter.ai/docs/quickstart) by default.
-
-See [What leaves your machine](#what-leaves-your-machine) for what each service receives.
-
 ## Install
 
 Requirements: Linux, a Chromium-based browser (Chrome, Chromium, Brave, Edge, Vivaldi), Python 3.12+ with
@@ -155,6 +137,24 @@ CHROME=/path/to/chromium bin/try
 
 This opens a throwaway Chromium profile with the extension loaded, a demo site, and the panel in a tab (the panel then
 drives the last tab you used). Branded Google Chrome ignores `--load-extension`: use Chromium or Chrome for Testing.
+
+## Scope
+
+- Owns: turning a spoken or typed command into actions in your own browser tab, with approval before clicks that look irreversible.
+- Does not: enter passwords, solve captchas, read images or canvas, or run without the `claude` CLI, a TypeSafe key and a text model key.
+- Works with Cloudflare Workers AI for dictation if its keys are set. Without them, type the commands.
+
+## Data sources
+
+External pages checked 2026-12-24.
+
+- Page content: your open tab, read by the extension. No single API covers any site you are signed in to. Automating a site can break its terms and get your account restricted: check them before using it there.
+- Voice: your microphone, sent to the [Workers AI API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)).
+- Plan and answer: the official [`claude -p`](https://code.claude.com/docs/en/headless) mode of Claude Code.
+- Each action: [TypeSafe API](https://docs.typesafe.ai/introduction/quickstart.md).
+- Typed text: any OpenAI-compatible endpoint, [OpenRouter](https://openrouter.ai/docs/quickstart) by default.
+
+See [What leaves your machine](#what-leaves-your-machine) for what each service receives.
 
 ## Measured
 
