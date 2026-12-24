@@ -7,6 +7,7 @@ no default engine. Keys stay in the `env` file (and `secrets.env`) beside it.
 import json
 import os
 import re
+import shutil
 import tomllib
 from pathlib import Path
 
@@ -100,12 +101,32 @@ def parse_answer(text, schema):
     return data
 
 
+def speech():
+    """The [speech] table: who turns dictation into text. No default."""
+    return dict(load().get("speech") or {})
+
+
 def speech_provider():
-    """ "cloudflare" or "off". Unset: cloudflare when its keys are set."""
-    chosen = (load().get("speech") or {}).get("provider")
-    if chosen:
-        return chosen
-    return "cloudflare" if os.environ.get("CLOUDFLARE_API_TOKEN") and os.environ.get("CLOUDFLARE_ACCOUNT_ID") else "off"
+    """ "cloudflare", "openai", "command" or "off" (unset)."""
+    return speech().get("provider") or "off"
+
+
+def speech_needs():
+    """What dictation needs, each with whether it is there."""
+    table = speech()
+    kind = table.get("provider") or "off"
+    if kind == "cloudflare":
+        needs = {n: bool(os.environ.get(n)) for n in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID")}
+        return {**needs, "[speech] model": bool(table.get("model"))}
+    if kind == "openai":
+        needs = {"[speech] base_url and model": bool(table.get("base_url") and table.get("model"))}
+        if table.get("api_key_env"):
+            needs[table["api_key_env"]] = bool(os.environ.get(table["api_key_env"]))
+        return needs
+    if kind == "command":
+        command = table.get("command") or []
+        return {"[speech] command": bool(command and shutil.which(command[0]))}
+    return {"[speech] in config.toml": False}
 
 
 def decision_type():

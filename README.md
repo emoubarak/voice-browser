@@ -16,7 +16,8 @@ changes.
 
 You say (or type) *"open Wikipedia, search for Ada Lovelace and tell me her year of birth"*. In 9 to 19 seconds (see Measured):
 
-1. **Transcribe**: your words appear in the panel while you speak (Deepgram nova-3 on Cloudflare Workers AI, live).
+1. **Transcribe**: your words appear in the panel while you speak (your speech provider; with Cloudflare they appear live,
+   with the others at the end).
 2. **Plan**: your engine turns the command into one or two narrow goals, picks the tab (the one you spoke from, or
    a new background tab), and notes the question to answer at the end.
 3. **Act**: for each goal, Jev reads the page as a list of elements and picks one action at a time: click, type,
@@ -84,7 +85,7 @@ Trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore t
 
 | Service | When | What it receives |
 |---|---|---|
-| Cloudflare Workers AI | while you dictate | your microphone audio |
+| Your speech provider (`[speech]`; a local server or command keeps it on your machine) | while you dictate | your microphone audio |
 | Your engine's provider (none for a local endpoint) | once per command, once more for an answer | your command; the URL, title and first 600 characters of your tab; for an answer, the final page's URL, title and up to 6,000 characters of its visible text |
 | TypeSafe | every Jev decision | the step's goal; the page URL, title and up to 6,000 characters of visible text; the list of actionable elements with their labels and current field values (password, file and hidden inputs are never listed); the last 10 actions, including text typed |
 | Your text model (`TEXT_MODEL_*`, else your engine) | every time Jev types into a field | the step's goal; the field's label and value; the page title and up to 6,000 characters of visible text; the last 6 actions |
@@ -165,7 +166,13 @@ type = "claude"                # Claude Code, logged in: `claude -p` with tools,
 # type = "typesafe"            # Jev, the default when TYPESAFE_API_KEY is set; "engine" asks the engine (slower)
 
 [speech]
-# provider = "cloudflare"      # or "off"; unset: on when the Cloudflare keys are set
+# provider = "openai"          # any OpenAI-compatible /audio/transcriptions, a local Whisper server included
+# base_url = "http://127.0.0.1:8081/v1"
+# model = "my-speech-model"    # and api_key_env = "MY_API_KEY" if it asks for a key
+# provider = "command"         # a local program that prints the text
+# command = ["my-transcriber", "{audio}", "--language", "{language}"]
+# provider = "cloudflare"      # live text; model: a Deepgram model of Workers AI; final_model: optional second pass
+                               # unset or "off": no dictation
 ```
 
 **A command line agent reads page text: turn its tools off.** The `claude` adapter does it itself. Its environment
@@ -177,7 +184,7 @@ Keys go in `env` (mode 600) or `secrets.env` beside `config.toml`:
 |---|---|---|
 | `TYPESAFE_API_KEY` | Jev's decisions | [typesafe.ai](https://typesafe.ai) |
 | `TEXT_MODEL_API_KEY`, `TEXT_MODEL_BASE_URL`, `TEXT_MODEL` | optional: a small model of its own for typed text; without it the engine writes it | your provider |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | speech to text (optional: without them the panel works with typed commands) | a token with *Workers AI - Read* and *Workers AI - Edit* ([Cloudflare docs](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)), and your account id |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | speech to text with `provider = "cloudflare"` | a token with *Workers AI - Read* and *Workers AI - Edit* ([Cloudflare docs](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)), and your account id |
 
 An install from before `[engine]`: run `bin/install` again. It writes `[engine] type = "claude"` and, if you only had an
 OpenRouter key, the text model that was used, in your `env` file.
@@ -189,7 +196,7 @@ OpenRouter key, the text model that was used, in your `env` file.
 
 ## Works with
 
-- Works with Cloudflare Workers AI for dictation, if its keys are set. Without them, type the commands.
+- Dictation works with an OpenAI-compatible transcription server, a local command or Cloudflare Workers AI. Without `[speech]`, type the commands.
 - Works with Claude Code as the engine, if installed. Without it, use an endpoint or another agent.
 - Works with TypeSafe's Jev for decisions, if its key is set. Without it, the engine decides.
 
@@ -198,7 +205,7 @@ OpenRouter key, the text model that was used, in your `env` file.
 External pages checked 2026-12-24.
 
 - Page content: your open tab, read by the extension. No single API covers any site you are signed in to. Automating a site can break its terms and get your account restricted: check them before using it there.
-- Voice: your microphone, sent to the [Workers AI API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)).
+- Voice: your microphone, sent to your speech provider; with Cloudflare, the [Workers AI API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)).
 - Plan and answer: your engine (with the `claude` adapter, the [`claude -p`](https://code.claude.com/docs/en/headless) mode of Claude Code).
 - Each action: [TypeSafe API](https://docs.typesafe.ai/introduction/quickstart.md), or your engine.
 - Typed text: your engine, or the endpoint of `TEXT_MODEL_*`.

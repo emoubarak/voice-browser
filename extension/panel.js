@@ -68,6 +68,7 @@ async function onHost(m, from) {
       $('host').className = 'pill ' + (ok ? 'ok' : 'bad');
       voiceReady = voice; $('mic').disabled = !voice || running; $('mic').title = voice ? '' : 'Dictation is not set up (see the activity list)';
       offerModels(m.models || []);
+      $('whisper').disabled = !m.final_pass;
       if (!m.claude) log(m.error ? m.error : m.engine ? 'The configured engine is not available: check [engine] in config.toml' : 'No engine configured: add [engine] to config.toml (run bin/install)', 'err');
       if (!m.jev) log('jev-ultrafast is not installed: run bin/install', 'err');
       if (missing.length) log('Missing keys: ' + missing.join(', '), 'err');

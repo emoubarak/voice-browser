@@ -40,8 +40,8 @@
 
   <rect class="box" x="250" y="64" width="180" height="84" rx="10"/>
   <text class="t" x="268" y="94">Live transcript</text>
-  <text class="s" x="268" y="116">Deepgram nova-3 on</text>
-  <text class="s" x="268" y="134">Cloudflare Workers AI</text>
+  <text class="s" x="268" y="116">your speech provider:</text>
+  <text class="s" x="268" y="134">endpoint, command, cloud</text>
 
   <rect class="accent" x="40" y="176" width="390" height="76" rx="10"/>
   <text class="t" x="58" y="206">Plan: your engine</text>

@@ -1,6 +1,6 @@
 """Voice Browser local host (the extension's Native Messaging host).
 
-Pipeline: microphone -> live transcription (Cloudflare Workers AI, Deepgram nova-3) -> plan by the engine you
+Pipeline: microphone -> transcription (the [speech] provider) -> plan by the engine you
 configure (Claude Code, another command line agent, or an OpenAI-compatible endpoint) -> each sub-goal is carried out
 by the Jev loop (TypeSafe Jev decisions), whose "hands" are the extension: it reads the page and acts in your own
 browser profile, without remote debugging.
@@ -11,6 +11,7 @@ written to stdout: logs go to $XDG_STATE_HOME/voice-browser/host.log.
 
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import queue
@@ -20,6 +21,7 @@ import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -615,7 +617,7 @@ def run_command(instruction, context, settings):
     send({"type": "finished", "result": "done", "tab": tab, "text": text, "ms": elapsed()})
 
 
-# ---------------------------------------------------------------- voice: microphone -> live nova-3
+# ---------------------------------------------------------------- voice: microphone -> the [speech] provider
 RATE = 16000
 RECORDERS = (  # first one found on PATH; all write raw 16 kHz mono s16le to stdout
     ("pw-record", ["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"]),
@@ -633,7 +635,7 @@ def recorder_env():
     return {k: os.environ[k] for k in RECORDER_ENV if k in os.environ}
 
 
-# Speech languages the panel offers (Deepgram nova-3 codes; "multi" detects and mixes languages).
+# Speech languages the panel offers ("multi" lets the provider detect them).
 LANGUAGES = ("en", "multi", "fr", "de", "es", "it", "pt", "nl", "ja")
 
 
@@ -662,14 +664,15 @@ def service_error(e):
     return re.sub(r"(AiError: )+", "", message) if message else str(e)
 
 
-def nova_url(language):
-    return (cloudflare_url("@cf/deepgram/nova-3").replace("https://", "wss://", 1) +
+def nova_url(language, model):
+    """Live transcription of a Deepgram model served by Cloudflare."""
+    return (cloudflare_url(model).replace("https://", "wss://", 1) +
             f"?encoding=linear16&sample_rate={RATE}&interim_results=true&language={language}"
             "&punctuate=true&smart_format=true")
 
 
 class Recorder:
-    """Microphone -> Cloudflare nova-3 WebSocket; interim results are streamed to the panel."""
+    """Microphone -> the [speech] provider. Cloudflare streams interim results; the others answer once, at the end."""
 
     def __init__(self, settings, wav_path=None):
         self.settings, self.wav_path = settings, wav_path
@@ -712,12 +715,23 @@ class Recorder:
         self.finish()
 
     def stream(self):
-        if planner.speech_provider() != "cloudflare":
-            raise RuntimeError("dictation is off: set the Cloudflare keys, or [speech] provider = \"cloudflare\"")
+        table = planner.speech()
+        missing = [name for name, there in planner.speech_needs().items() if not there]
+        if missing:
+            raise RuntimeError("dictation is off, missing: " + ", ".join(missing))
+        if table["provider"] != "cloudflare":
+            for chunk in self.source():
+                self.pcm += chunk
+            if self.pcm and not self.cancelled:  # after Stop, nothing is sent anywhere
+                transcribe = openai_transcription if table["provider"] == "openai" else command_transcription
+                text = transcribe(table, bytes(self.pcm), self.language)
+                if text:
+                    self.finals.append(text)
+            return
         from websockets.sync.client import connect
 
         headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
-        with connect(nova_url(self.language), additional_headers=headers, open_timeout=10) as ws:
+        with connect(nova_url(self.language, table["model"]), additional_headers=headers, open_timeout=10) as ws:
             reader = threading.Thread(target=self.read, args=(ws,), daemon=True)
             reader.start()
             for chunk in self.source():
@@ -749,36 +763,73 @@ class Recorder:
         text = " ".join(self.finals).strip()
         if self.settings.get("whisper") and self.pcm:
             try:
-                text = whisper(bytes(self.pcm), self.language) or text
+                table = planner.speech()
+                if table.get("provider") == "cloudflare" and table.get("final_model"):
+                    text = cloudflare_final(table["final_model"], bytes(self.pcm), self.language) or text
             except Exception as e:
                 log("whisper", e)
         send({"type": "recording", "on": False})
         send({"type": "transcript", "text": text, "final": True, "cancelled": self.cancelled})
 
 
-def whisper(pcm, language):
-    import base64
-    import io
-
-    import httpx
-
+def wav_bytes(pcm):
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(pcm)
-    body = {"audio": base64.b64encode(buf.getvalue()).decode()}
+    return buf.getvalue()
+
+
+def openai_transcription(table, pcm, language):
+    """Any OpenAI-compatible /audio/transcriptions, a local Whisper server included."""
+    import httpx
+
+    key = os.environ.get(table.get("api_key_env") or "")
+    data = {"model": table["model"]}
+    if language != "multi":
+        data["language"] = language
+    r = httpx.post(table["base_url"].rstrip("/") + "/audio/transcriptions", data=data,
+                   files={"file": ("speech.wav", wav_bytes(pcm), "audio/wav")},
+                   headers={"Authorization": "Bearer " + key} if key else {}, timeout=60)
+    r.raise_for_status()
+    return r.json()["text"].strip()
+
+
+def command_transcription(table, pcm, language):
+    """A local program: "{audio}" is the WAV file (else it comes on stdin), its output is the text."""
+    with tempfile.NamedTemporaryFile(suffix=".wav") as audio:
+        audio.write(wav_bytes(pcm))
+        audio.flush()
+        argv = [part.replace("{audio}", audio.name).replace("{language}", language) for part in table["command"]]
+        stdin = subprocess.DEVNULL if any("{audio}" in part for part in table["command"]) else open(audio.name, "rb")
+        try:
+            done = subprocess.run(argv, stdin=stdin, capture_output=True, text=True, timeout=120,
+                                  env=planner.child_environment(table))
+        finally:
+            if stdin != subprocess.DEVNULL:
+                stdin.close()
+    if done.returncode:
+        raise RuntimeError(f"{argv[0]} exited {done.returncode}: {done.stderr.strip()[:300]}")
+    return done.stdout.strip()
+
+
+def cloudflare_final(model, pcm, language):
+    import base64
+
+    import httpx
+
+    body = {"audio": base64.b64encode(wav_bytes(pcm)).decode()}
     if language and language != "multi":
         body["language"] = language
-    r = httpx.post(cloudflare_url("@cf/openai/whisper-large-v3-turbo"),
+    r = httpx.post(cloudflare_url(model),
                    headers={"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}, json=body, timeout=30)
     return r.json()["result"]["text"].strip()
 
 
 # ---------------------------------------------------------------- main loop
 REQUIRED_KEYS = ("TYPESAFE_API_KEY", "TEXT_MODEL_API_KEY")  # typed commands, unless the engine does that job
-VOICE_KEYS = ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID")  # dictation only
 
 
 def health():
@@ -792,11 +843,14 @@ def health():
     try:  # a broken config.toml is reported to the panel, it must not end the host
         current = planner.engine()
         decided = planner.decision_type()
-        voice = planner.speech_provider() == "cloudflare"
+        voice = planner.speech_needs()
+        table = planner.speech()
+        final = table.get("provider") == "cloudflare" and bool(table.get("final_model"))
         models = planner.models(current)
     except Exception as e:
         log("config", e)
-        current, decided, voice, models, error = {}, "", False, [], str(e)
+        current, decided, models, error = {}, "", [], str(e)
+        voice, final = {"[speech] in config.toml": False}, False
     kind = current.get("type")
     keys = {n: bool(os.environ.get(n)) for n in REQUIRED_KEYS}
     if current:
@@ -810,7 +864,7 @@ def health():
     else:
         ready = kind == "openai" and bool(current.get("base_url") and current.get("model"))
     return {"type": "pong", "keys": keys, "error": error,
-            "voice_keys": {n: bool(os.environ.get(n)) and voice for n in VOICE_KEYS},
+            "voice_keys": voice, "final_pass": final,
             "claude": ready, "engine": kind or "", "models": models, "jev": jev,
             "recorder": bool(recorder_command())}
 

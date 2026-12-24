@@ -5,6 +5,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -118,3 +121,55 @@ def test_purge_removes_the_keys_and_the_settings(tmp_path):
     env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"], "VOICE_BROWSER_HOME": str(folder)}
     subprocess.run([str(ROOT / "bin/install"), "--uninstall", "--purge"], env=env, check=True, capture_output=True)
     assert not folder.exists()
+
+
+def dictate(monkeypatch, home, speech):
+    """A short WAV file through the recorder with this [speech] table; what the panel receives."""
+    (home / "config.toml").write_text("[speech]\n" + speech)
+    with wave.open(str(home / "say.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(bytes(3200))
+    sent = []
+    monkeypatch.setattr(host, "send", sent.append)
+    host.Recorder({"language": "fr"}, str(home / "say.wav")).thread.join(20)
+    return sent
+
+
+def test_dictation_by_a_local_command(home, monkeypatch):
+    script = home / "stt.py"
+    script.write_text("import sys\nprint(open(sys.argv[1], 'rb').read(4).decode(), sys.argv[2])\n")
+    command = json.dumps([sys.executable, str(script), "{audio}", "{language}"])
+    sent = dictate(monkeypatch, home, f'provider = "command"\ncommand = {command}\n')
+    assert sent[-1]["text"] == "RIFF fr"
+
+
+def test_dictation_by_an_openai_compatible_endpoint(home, monkeypatch):
+    got = {}
+
+    class Server(BaseHTTPRequestHandler):
+        def do_POST(self):
+            got["path"], got["body"] = self.path, self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"text": "bonjour"}')
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}/v1"
+    sent = dictate(monkeypatch, home, f'provider = "openai"\nbase_url = "{base}"\nmodel = "local-stt"\n')
+    server.shutdown()
+    assert sent[-1]["text"] == "bonjour" and got["path"] == "/v1/audio/transcriptions"
+    assert b"local-stt" in got["body"] and b"RIFF" in got["body"]
+
+
+def test_upgrading_keeps_cloudflare_dictation_and_its_models(home):
+    (home / "env").write_text("CLOUDFLARE_API_TOKEN=t\nCLOUDFLARE_ACCOUNT_ID=a\n")
+    migrate(home)
+    speech = planner.speech()
+    assert speech["provider"] == "cloudflare" and speech["model"] == "@cf/deepgram/nova-3"
+    assert speech["final_model"] == "@cf/openai/whisper-large-v3-turbo"

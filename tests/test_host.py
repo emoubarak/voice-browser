@@ -67,12 +67,12 @@ def test_host_answers_ping(tmp_path):
     pong = json.loads(proc.stdout[4:4 + n])
     assert pong["type"] == "pong" and pong["jev"] is True
     assert pong["keys"] == {k: False for k in host.REQUIRED_KEYS}
-    assert pong["voice_keys"] == {k: False for k in host.VOICE_KEYS}
+    assert pong["voice_keys"] == {"[speech] in config.toml": False}  # no default provider
 
 
 def test_live_transcription_is_a_websocket(monkeypatch):
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "acct")
-    url = host.nova_url("multi")
+    url = host.nova_url("multi", "@cf/deepgram/nova-3")
     assert url.startswith("wss://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/deepgram/nova-3?")
     assert "language=multi" in url
 

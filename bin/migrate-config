@@ -19,8 +19,16 @@ TEMPLATE = """# Voice Browser models. There is no default engine.
 # [decision]
 # type = "typesafe"                  # Jev (TYPESAFE_API_KEY), the default when the key is set; "engine" otherwise
 
-# [speech]
-# provider = "cloudflare"            # or "off"; unset: cloudflare when its keys are set
+# [speech]                           # dictation; off without it
+# provider = "openai"                # any OpenAI-compatible /audio/transcriptions, a local Whisper server included
+# base_url = "http://127.0.0.1:8081/v1"
+# model = "my-speech-model"
+# api_key_env = "MY_API_KEY"
+# provider = "command"               # a local program that prints the text
+# command = ["my-transcriber", "{audio}", "--language", "{language}"]
+# provider = "cloudflare"            # live text while you speak; CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
+# model = "@cf/deepgram/..."         # a Deepgram model served by Workers AI
+# final_model = "@cf/openai/..."     # optional second pass, ticked in the panel
 """
 
 
@@ -43,6 +51,9 @@ def migrate(folder: Path) -> str:
         return f"config written: {config} (set [engine] in it)"
     old = values(env.read_text())
     upgraded = '\n# written when upgrading: this install planned with Claude Code\n[engine]\ntype = "claude"\n'
+    if old.get("CLOUDFLARE_API_TOKEN") and old.get("CLOUDFLARE_ACCOUNT_ID"):
+        upgraded += ('\n# the dictation this install used\n[speech]\nprovider = "cloudflare"\n'
+                     'model = "@cf/deepgram/nova-3"\nfinal_model = "@cf/openai/whisper-large-v3-turbo"\n')
     config.write_text(TEMPLATE + upgraded)
     key = old.get("OPENROUTER_API_KEY")
     implicit = {"TEXT_MODEL_API_KEY": key, "TEXT_MODEL_BASE_URL": "https://openrouter.ai/api/v1",
