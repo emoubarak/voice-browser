@@ -13,7 +13,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 NAME=ai.voicebrowser.host
 OLD_NAME=jev_voice.host   # name used before the rename to Voice Browser: removed on install and uninstall
 BROWSERS="" PROFILES="" ID="" UNINSTALL="" PURGE=""
-CONF="${XDG_CONFIG_HOME:-$HOME/.config}/voice-browser/env"
+CONF_DIR="${VOICE_BROWSER_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/voice-browser}"
+CONF="$CONF_DIR/env"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/voice-browser"
 OLD_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/jev-voice/env"
 OLD_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/jev-voice"
@@ -116,6 +117,9 @@ json.dump({'name': sys.argv[1], 'description': 'Voice Browser local host', 'path
   echo "registered: $d/NativeMessagingHosts/$NAME.json"
 done
 unset IFS
+
+# The [engine] setting: written for an install that predates it (its keys file exists), else a commented template.
+python3 "$ROOT/bin/migrate-config" "$CONF_DIR"
 
 if [ ! -f "$CONF" ]; then
   mkdir -p "$(dirname "$CONF")"

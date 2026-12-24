@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""voice-browser: a Chromium side panel that carries out spoken or typed commands in your own browser.
+
+The browser starts the host itself (Native Messaging): there is no service to run. Config: ~/.config/voice-browser/
+config.toml, keys in `env` and `secrets.env` beside it. VOICE_BROWSER_HOME moves the folder, VOICE_BROWSER_CONFIG
+names the file.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "host"))
+import planner  # noqa: E402
+
+NAME = "voice-browser"
+HOST = "ai.voicebrowser.host"
+BROWSERS = ("google-chrome", "chromium", "BraveSoftware/Brave-Browser", "microsoft-edge", "vivaldi")
+
+
+def browser_folders():
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return [base / name for name in BROWSERS if (base / name).is_dir()]
+
+
+def installer(*arguments):
+    return subprocess.run([str(ROOT / "bin/install"), *arguments]).returncode
+
+
+def install(enable):
+    if enable:
+        print("--enable does nothing here: there is no unit to enable.")
+    if not browser_folders():
+        subprocess.run([sys.executable, str(ROOT / "bin/migrate-config"), str(planner.home())], check=True)
+        print("No Chromium-family browser profile found: nothing registered (bin/install --profile DIR).")
+        return 0
+    return installer()
+
+
+def checks():
+    version = sys.version_info
+    out = [("ok" if version >= (3, 12) else "failure", "python", f"{version.major}.{version.minor}")]
+    current = planner.engine()
+    kind = current.get("type")
+    detail = kind or f"none: add [engine] to {planner.config_path()}"
+    out.append(("ok" if kind in ("claude", "command", "openai") else "failure", "engine", detail))
+    registered = [str(f) for f in browser_folders() if (f / "NativeMessagingHosts" / f"{HOST}.json").exists()]
+    out.append(("ok" if registered else "warning", "browser", ", ".join(registered) or "not registered: install"))
+    venv = (ROOT / "host/.venv/bin/python").exists()
+    out.append(("ok" if venv else "warning", "host environment", "present" if venv else "run install"))
+    return out
+
+
+def doctor(as_json):
+    try:
+        results = checks()
+    except Exception as error:
+        results = [("failure", "checks", f"{type(error).__name__}: {error}")]
+    if as_json:
+        print(json.dumps([{"status": s, "name": n, "detail": d} for s, n, d in results]))
+    else:
+        for status, name, detail in results:
+            print(f"[{status}] {name}: {detail}")
+    return 1 if any(s == "failure" for s, _, _ in results) else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog=NAME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("install", help="write the config if absent and register the host with your browsers")
+    p.add_argument("--enable", action="store_true")
+    p = sub.add_parser("uninstall", help="remove the browser registrations; --purge also deletes keys and logs")
+    p.add_argument("--purge", action="store_true")
+    sub.add_parser("doctor", help="check the installation").add_argument("--json", action="store_true")
+    sub.add_parser("config", help="show the settings (never keys)").add_argument("--path", action="store_true")
+    sub.add_parser("status", help="config file; there are no units").add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    if a.command == "install":
+        return install(a.enable)
+    if a.command == "uninstall":
+        return installer("--uninstall", *(["--purge"] if a.purge else []))
+    if a.command == "doctor":
+        return doctor(a.json)
+    path = planner.config_path()
+    if a.command == "status":
+        print(json.dumps({"tool": NAME, "config": str(path), "units": []}) if a.json
+              else f"config: {path}\nno units: the browser starts the host")
+    elif a.path:
+        print(path)
+    else:
+        print(f"file: {path}\n{json.dumps(planner.load(), indent=2)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

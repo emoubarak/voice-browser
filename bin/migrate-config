@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""migrate-config FOLDER: write config.toml if absent. Never changes a file that exists, except to add to `env` what
+an install from before the [engine] setting used without saying so."""
+import sys
+from pathlib import Path
+
+TEMPLATE = """# Voice Browser models. There is no default engine.
+
+# [engine]
+# type = "claude"                    # Claude Code, logged in: `claude -p` with its tools, settings and servers off
+# type = "command"                   # another command line agent: its tools MUST be off, it reads page text
+# command = ["my-agent", "--no-tools", "--model", "{model}"]   # prompt on stdin, unless an argument is "{prompt}"
+# type = "openai"                    # any OpenAI-compatible endpoint
+# base_url = "http://127.0.0.1:8080/v1"
+# model = "my-model"
+# api_key_env = "MY_API_KEY"
+# models = ["my-model", "my-small-model"]   # what the panel offers
+
+# [decision]
+# type = "typesafe"                  # Jev (TYPESAFE_API_KEY), the default when the key is set; "engine" otherwise
+
+# [speech]
+# provider = "cloudflare"            # or "off"; unset: cloudflare when its keys are set
+"""
+
+
+def values(text):
+    out = {}
+    for line in text.splitlines():
+        name, equals, value = line.strip().removeprefix("export ").partition("=")
+        if equals and not name.startswith("#") and value.strip():
+            out[name.strip()] = value.strip()
+    return out
+
+
+def migrate(folder: Path) -> str:
+    config, env = folder / "config.toml", folder / "env"
+    if config.exists():
+        return f"config kept: {config}"
+    folder.mkdir(parents=True, exist_ok=True)
+    if not env.exists():
+        config.write_text(TEMPLATE)
+        return f"config written: {config} (set [engine] in it)"
+    old = values(env.read_text())
+    upgraded = '\n# written when upgrading: this install planned with Claude Code\n[engine]\ntype = "claude"\n'
+    config.write_text(TEMPLATE + upgraded)
+    if old.get("OPENROUTER_API_KEY") and not old.get("TEXT_MODEL") and not old.get("TEXT_MODEL_API_KEY"):
+        env.chmod(0o600)
+        with env.open("a") as handle:
+            handle.write("\n# written when upgrading: the text model this install used without saying so\n"
+                         f"TEXT_MODEL_API_KEY={old['OPENROUTER_API_KEY']}\n"
+                         "TEXT_MODEL_BASE_URL=https://openrouter.ai/api/v1\n"
+                         "TEXT_MODEL=inception/mercury-2.5\nTEXT_MODEL_REASONING=none\n")
+    return f"config written: {config} (upgrade: Claude Code stays the engine)"
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+        print(__doc__)
+        sys.exit(0 if sys.argv[1:] in (["-h"], ["--help"]) else 2)
+    print(migrate(Path(sys.argv[1])))

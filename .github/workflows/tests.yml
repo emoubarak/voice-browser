@@ -20,3 +20,4 @@ jobs:
         working-directory: host
       - run: uv run pytest -q -rs
         working-directory: host
+      - run: uvx ruff check --select E,F,W --line-length 120 voice-browser bin/migrate-config host/planner.py host/adapters host/engine.py host/voice_browser_host.py tests/test_engines.py

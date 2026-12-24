@@ -10,10 +10,12 @@ async function loadSettings() {
   const saved = (await chrome.storage.local.get('settings')).settings || {};
   for (const id of SETTINGS) if (id in saved) {
     const el = $(id); if (el.type === 'checkbox') el.checked = saved[id]; else el.value = saved[id];
+    if (id === 'model') el.dataset.wanted = saved[id];
   }
 }
 function settings() {
   const s = {}; for (const id of SETTINGS) { const el = $(id); s[id] = el.type === 'checkbox' ? el.checked : el.value; }
+  if (s.model) $('model').dataset.wanted = s.model; else s.model = $('model').dataset.wanted || '';
   chrome.storage.local.set({settings: s});
   return {model: s.model, language: s.language, delay: Number(s.delay) || 0, confirm: s['confirm-on'], whisper: s.whisper,
     autorun: s.autorun};
@@ -65,7 +67,8 @@ async function onHost(m, from) {
       $('host').textContent = !ok ? 'incomplete' : voice ? 'ready' : 'ready, typing only';
       $('host').className = 'pill ' + (ok ? 'ok' : 'bad');
       voiceReady = voice; $('mic').disabled = !voice || running; $('mic').title = voice ? '' : 'Dictation is not set up (see the activity list)';
-      if (!m.claude) log('claude CLI not found (set VOICE_BROWSER_CLAUDE in the config file)', 'err');
+      offerModels(m.models || []);
+      if (!m.claude) log(m.engine ? 'The configured engine is not available: check [engine] in config.toml' : 'No engine configured: add [engine] to config.toml (run bin/install)', 'err');
       if (!m.jev) log('jev-ultrafast is not installed: run bin/install', 'err');
       if (missing.length) log('Missing keys: ' + missing.join(', '), 'err');
       if (!m.recorder) log('Dictation off: no recorder found (pw-record, parecord or arecord). Typed commands work.');
@@ -106,6 +109,14 @@ async function onHost(m, from) {
 }
 
 // ------------------------------------------------------------------ voice
+// The host says which models its engine offers; the saved choice is kept when it is one of them.
+function offerModels(models) {
+  const select = $('model');
+  const wanted = select.dataset.wanted || select.value;
+  select.replaceChildren(...models.map((m) => new Option(m, m)));
+  if (models.includes(wanted)) select.value = wanted;
+  select.disabled = !models.length;
+}
 function micLabel() { $('mic').textContent = recording ? '■ Finish dictation' : '🎙 Speak'; $('mic').classList.toggle('rec', recording); }
 $('mic').onclick = () => {
   if (recording) { post({type: 'record_stop'}); return; }

@@ -2,11 +2,11 @@
 
 <h1 align="center">Voice Browser</h1>
 
-<p align="center"><b>A Chromium side panel that carries out spoken or typed commands in your own signed-in browser, for Linux users with a Claude Code account.</b></p>
+<p align="center"><b>A Chromium side panel that carries out spoken or typed commands in your own signed-in browser, for Linux users.</b></p>
 
 <p align="center">[![tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)</p>
 
-Claude plans the command, <a href="https://github.com/browser-use/jev-ultrafast">Jev</a> carries it out one action at a
+The model you configure plans the command, <a href="https://github.com/browser-use/jev-ultrafast">Jev</a> carries it out one action at a
 time, and the extension does the clicking, without <code>chrome.debugger</code>, a remote-debugging port or focus
 changes.
 
@@ -17,16 +17,16 @@ changes.
 You say (or type) *"open Wikipedia, search for Ada Lovelace and tell me her year of birth"*. In 9 to 19 seconds (see Measured):
 
 1. **Transcribe**: your words appear in the panel while you speak (Deepgram nova-3 on Cloudflare Workers AI, live).
-2. **Plan**: `claude -p` turns the command into one or two narrow goals, picks the tab (the one you spoke from, or
+2. **Plan**: your engine turns the command into one or two narrow goals, picks the tab (the one you spoke from, or
    a new background tab), and notes the question to answer at the end.
 3. **Act**: for each goal, Jev reads the page as a list of elements and picks one action at a time: click, type,
    select, scroll. The extension performs it in the page.
-4. **Answer**: if you asked for information, Claude reads the final page and answers in the panel.
+4. **Answer**: if you asked for information, the engine reads the final page and answers in the panel.
 
 Commands run in the browser you already use, with your logins, cookies and language settings. Clicks that look
 irreversible wait for your approval.
 
-<p align="center"><img src="docs/architecture.svg" alt="Architecture: microphone, live transcript and claude -p plan in the local host; the Jev loop asks the extension side panel to observe and act in your tab"></p>
+<p align="center"><img src="docs/architecture.svg" alt="Architecture: microphone, live transcript and plan in the local host; the Jev loop asks the extension side panel to observe and act in your tab"></p>
 
 ## Why no `chrome.debugger`
 
@@ -85,7 +85,7 @@ Trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore t
 | Service | When | What it receives |
 |---|---|---|
 | Cloudflare Workers AI | while you dictate | your microphone audio |
-| Anthropic (`claude -p`) | once per command, once more for an answer | your command; the URL, title and first 600 characters of your tab; for an answer, the final page's URL, title and up to 6,000 characters of its visible text |
+| Your engine's provider (Anthropic with the `claude` adapter) | once per command, once more for an answer | your command; the URL, title and first 600 characters of your tab; for an answer, the final page's URL, title and up to 6,000 characters of its visible text |
 | TypeSafe | every Jev decision | the step's goal; the page URL, title and up to 6,000 characters of visible text; the list of actionable elements with their labels and current field values (password, file and hidden inputs are never listed); the last 10 actions, including text typed |
 | Your text model (OpenRouter by default) | every time Jev types into a field | the step's goal; the field's label and value; the page title and up to 6,000 characters of visible text; the last 6 actions |
 
@@ -94,7 +94,7 @@ Nothing is sent anywhere else, and the extension itself makes no network request
 ## Install
 
 Requirements: Linux, a Chromium-based browser (Chrome, Chromium, Brave, Edge, Vivaldi), Python 3.12+ with
-[uv](https://docs.astral.sh/uv/), the [Claude Code](https://code.claude.com/docs) CLI logged in, and
+[uv](https://docs.astral.sh/uv/), a model (see Configuration), and
 for voice a recorder: `pw-record` (PipeWire), `parecord` (PulseAudio) or `arecord` (ALSA).
 
 ```bash
@@ -104,13 +104,7 @@ bin/install          # Python environment, browser registration, config file
 
 `bin/install` registers the native host with every Chromium-family browser it finds for your user
 (`--browser brave` to pick one, `--uninstall` to undo, `--uninstall --purge` to also delete your keys and logs).
-Then fill in `~/.config/voice-browser/env`:
-
-| Variable | What for | Where |
-|---|---|---|
-| `TYPESAFE_API_KEY` | Jev's decisions | [typesafe.ai](https://typesafe.ai) |
-| `OPENROUTER_API_KEY` | text Jev types into fields (any OpenAI-compatible endpoint works through `TEXT_MODEL_*`) | [openrouter.ai](https://openrouter.ai) |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | speech to text (optional: without them the panel works with typed commands) | a token with *Workers AI - Read* and *Workers AI - Edit* ([Cloudflare docs](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)), and your account id |
+Then set `[engine]` and your keys (see Configuration).
 
 Load the extension once:
 
@@ -138,11 +132,66 @@ CHROME=/path/to/chromium bin/try
 This opens a throwaway Chromium profile with the extension loaded, a demo site, and the panel in a tab (the panel then
 drives the last tab you used). Branded Google Chrome ignores `--load-extension`: use Chromium or Chrome for Testing.
 
+## Use
+
+Open the side panel (`Alt+J`), type or speak a command, approve the clicks it asks about. From a shell:
+
+| Command | What it does |
+|---|---|
+| `voice-browser install` | writes `config.toml` if absent, registers the host with your browsers |
+| `voice-browser doctor [--json]` | engine, registration, host environment |
+| `voice-browser config [--path]` | the settings, never keys |
+| `voice-browser status [--json]` | the config file (there is no service: the browser starts the host) |
+| `voice-browser uninstall [--purge]` | removes the registrations; `--purge` also deletes keys and logs |
+
+## Configuration
+
+`~/.config/voice-browser/config.toml`. `VOICE_BROWSER_HOME` moves the folder and `VOICE_BROWSER_CONFIG` names the file;
+the browser starts the host, so set them where the browser sees them. There is no default engine.
+
+```toml
+[engine]                       # plans, answers, and writes typed text
+type = "claude"                # Claude Code, logged in: `claude -p` with tools, settings and servers off
+# type = "openai"              # or any OpenAI-compatible endpoint
+# base_url = "http://127.0.0.1:8080/v1"
+# model = "my-model"
+# api_key_env = "MY_API_KEY"
+# type = "command"             # or another command line agent
+# command = ["my-agent", "--no-tools"]
+# models = ["a", "b"]          # what the panel offers
+# pass_env = ["MY_API_KEY"]    # keys a command agent may see
+
+[decision]                     # each click or keystroke
+# type = "typesafe"            # Jev, the default when TYPESAFE_API_KEY is set; "engine" asks the engine (slower)
+
+[speech]
+# provider = "cloudflare"      # or "off"; unset: on when the Cloudflare keys are set
+```
+
+**A command line agent reads page text: turn its tools off.** The `claude` adapter does it itself. Its environment
+has no variable ending in KEY, TOKEN, SECRET or PASSWORD unless `pass_env` names it.
+
+Keys go in `env` (mode 600) or `secrets.env` beside `config.toml`:
+
+| Variable | What for | Where |
+|---|---|---|
+| `TYPESAFE_API_KEY` | Jev's decisions | [typesafe.ai](https://typesafe.ai) |
+| `TEXT_MODEL_API_KEY`, `TEXT_MODEL_BASE_URL`, `TEXT_MODEL` | optional: a small model of its own for typed text; without it the engine writes it | your provider |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | speech to text (optional: without them the panel works with typed commands) | a token with *Workers AI - Read* and *Workers AI - Edit* ([Cloudflare docs](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)), and your account id |
+
+An install from before `[engine]`: run `bin/install` again. It writes `[engine] type = "claude"` and, if you only had an
+OpenRouter key, the text model that was used, in your `env` file.
+
 ## Scope
 
 - Owns: turning a spoken or typed command into actions in your own browser tab, with approval before clicks that look irreversible.
-- Does not: enter passwords, solve captchas, read images or canvas, or run without the `claude` CLI, a TypeSafe key and a text model key.
-- Works with Cloudflare Workers AI for dictation if its keys are set. Without them, type the commands.
+- Does not: enter passwords, solve captchas, read images or canvas, or run without an engine.
+
+## Works with
+
+- Works with Cloudflare Workers AI for dictation, if its keys are set. Without them, type the commands.
+- Works with Claude Code as the engine, if installed. Without it, use an endpoint or another agent.
+- Works with TypeSafe's Jev for decisions, if its key is set. Without it, the engine decides.
 
 ## Data sources
 
@@ -150,9 +199,9 @@ External pages checked 2026-12-24.
 
 - Page content: your open tab, read by the extension. No single API covers any site you are signed in to. Automating a site can break its terms and get your account restricted: check them before using it there.
 - Voice: your microphone, sent to the [Workers AI API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)).
-- Plan and answer: the official [`claude -p`](https://code.claude.com/docs/en/headless) mode of Claude Code.
-- Each action: [TypeSafe API](https://docs.typesafe.ai/introduction/quickstart.md).
-- Typed text: any OpenAI-compatible endpoint, [OpenRouter](https://openrouter.ai/docs/quickstart) by default.
+- Plan and answer: your engine (with the `claude` adapter, the [`claude -p`](https://code.claude.com/docs/en/headless) mode of Claude Code).
+- Each action: [TypeSafe API](https://docs.typesafe.ai/introduction/quickstart.md), or your engine.
+- Typed text: your engine, or the endpoint of `TEXT_MODEL_*`.
 
 See [What leaves your machine](#what-leaves-your-machine) for what each service receives.
 
@@ -187,7 +236,7 @@ WebSocket ([Workers AI pricing](https://developers.cloudflare.com/workers-ai/pla
 - **Open redirects**: an address on an allowed site that forwards anywhere (for example `google.com/url?q=...` when
   your command names google.com) can still carry data to another site without asking.
 
-## Development
+## Tests
 
 ```bash
 cd host && uv run pytest        # protocol, config, safety checks, a ping through run.sh

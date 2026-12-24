@@ -1,0 +1,6 @@
+name = "voice-browser"
+summary = "A Chromium side panel that carries out spoken or typed commands in your own signed-in browser."
+command = "voice-browser"
+skill = "skills/voice-browser"
+approvals = false
+engine = true
