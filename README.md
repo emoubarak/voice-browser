@@ -2,8 +2,6 @@
 
 <h1 align="center">Voice Browser</h1>
 
-<img src="docs/panel.png" width="300" align="right" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds">
-
 **Say what you want done, and it happens in your own signed-in Chromium browser.**
 
 [![tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)
@@ -15,7 +13,7 @@
 For Linux. The model you configure plans the command, [Jev](https://github.com/browser-use/jev-ultrafast) carries it
 out one action at a time, and the extension does the clicking.
 
-<br clear="right">
+<p align="center"><img src="docs/panel.png" width="300" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds"></p>
 
 ## Install
 
