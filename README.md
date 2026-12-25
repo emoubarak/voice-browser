@@ -82,7 +82,7 @@ You say (or type) *"open Wikipedia, search for Ada Lovelace and tell me her year
 Commands run in the browser you already use, with your logins, cookies and language settings. Clicks that look
 irreversible wait for your approval.
 
-<p align="center"><img src="docs/architecture.svg" alt="Architecture: microphone, live transcript and plan in the local host; the Jev loop asks the extension side panel to observe and act in your tab"></p>
+<p align="center"><img src="docs/architecture.svg" alt="Your voice becomes a transcript, your engine plans, the Jev loop acts in your tab"></p>
 
 ## Why no `chrome.debugger`
 
