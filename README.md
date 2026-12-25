@@ -2,15 +2,70 @@
 
 <h1 align="center">Voice Browser</h1>
 
-<p align="center"><b>A Chromium side panel that carries out spoken or typed commands in your own signed-in browser, for Linux users.</b></p>
+<img src="docs/panel.png" width="300" align="right" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds">
 
-<p align="center">[![tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)</p>
+**Say what you want done, and it happens in your own signed-in Chromium browser.**
 
-The model you configure plans the command, <a href="https://github.com/browser-use/jev-ultrafast">Jev</a> carries it out one action at a
-time, and the extension does the clicking, without <code>chrome.debugger</code>, a remote-debugging port or focus
-changes.
+[![tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)
 
-<p align="center"><img src="docs/panel.png" width="400" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds"></p>
+- A side panel for spoken or typed commands, with your logins, cookies and language settings.
+- Ordinary extension APIs: no `chrome.debugger`, no remote-debugging port, no window jumping to the front.
+- Clicks that look irreversible wait for your approval (a word list, [not a guarantee](#safety)).
+
+For Linux. The model you configure plans the command, [Jev](https://github.com/browser-use/jev-ultrafast) carries it
+out one action at a time, and the extension does the clicking.
+
+<br clear="right">
+
+## Install
+
+Requirements: Linux, a Chromium-based browser (Chrome, Chromium, Brave, Edge, Vivaldi), Python 3.12+ with
+[uv](https://docs.astral.sh/uv/), a model (see Configuration), and
+for voice a recorder: `pw-record` (PipeWire), `parecord` (PulseAudio) or `arecord` (ALSA).
+
+```bash
+git clone https://github.com/emoubarak/voice-browser && cd voice-browser
+bin/install          # Python environment, browser registration, config file
+```
+
+`bin/install` registers the native host with every Chromium-family browser it finds for your user
+(`--browser brave` to pick one, `--uninstall` to undo, `--uninstall --purge` to also delete your keys and logs).
+In an empty home folder with a Chromium profile, it prints:
+
+```
+registered: ~/.config/chromium/NativeMessagingHosts/ai.voicebrowser.host.json
+config written: ~/.config/voice-browser/config.toml (set [engine] in it)
+config: ~/.config/voice-browser/env (created, fill in your keys)
+extension: load voice-browser/extension as an unpacked extension (id mkeoeliobfheagcalilooajiheeibmco)
+```
+
+Then set `[engine]` and your keys (see Configuration).
+
+Load the extension once:
+
+1. Open `chrome://extensions` (or `brave://extensions`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and pick the `extension` folder of this repository.
+4. Pin **Voice Browser**. Its icon (or `Alt+J`) opens the side panel; the pill at the top turns green when the host,
+   `claude`, Jev and its keys are there ("ready, typing only" while dictation is not set up), and the activity list
+   says what is missing otherwise.
+
+### Upgrading from jev-voice
+
+The project was renamed from `jev-voice`. Pull the new code, run `bin/install` again and reload the extension
+(`chrome://extensions`, then the reload button). The script removes the old native host registration
+(`jev_voice.host`), moves `~/.config/jev-voice/env` to `~/.config/voice-browser/env` (the `JEV_VOICE_*` variables
+become `VOICE_BROWSER_*`) and `~/.local/state/jev-voice` to `~/.local/state/voice-browser`. The extension id does not
+change.
+
+### Try it without touching your browser
+
+```bash
+CHROME=/path/to/chromium bin/try
+```
+
+This opens a throwaway Chromium profile with the extension loaded, a demo site, and the panel in a tab (the panel then
+drives the last tab you used). Branded Google Chrome ignores `--load-extension`: use Chromium or Chrome for Testing.
 
 ## What it does
 
@@ -91,47 +146,6 @@ Trade-off: synthetic events have `isTrusted = false`, and a few widgets ignore t
 | Your text model (`TEXT_MODEL_*`, else your engine) | every time Jev types into a field | the step's goal; the field's label and value; the page title and up to 6,000 characters of visible text; the last 6 actions |
 
 Nothing is sent anywhere else, and the extension itself makes no network requests.
-
-## Install
-
-Requirements: Linux, a Chromium-based browser (Chrome, Chromium, Brave, Edge, Vivaldi), Python 3.12+ with
-[uv](https://docs.astral.sh/uv/), a model (see Configuration), and
-for voice a recorder: `pw-record` (PipeWire), `parecord` (PulseAudio) or `arecord` (ALSA).
-
-```bash
-git clone https://github.com/emoubarak/voice-browser && cd voice-browser
-bin/install          # Python environment, browser registration, config file
-```
-
-`bin/install` registers the native host with every Chromium-family browser it finds for your user
-(`--browser brave` to pick one, `--uninstall` to undo, `--uninstall --purge` to also delete your keys and logs).
-Then set `[engine]` and your keys (see Configuration).
-
-Load the extension once:
-
-1. Open `chrome://extensions` (or `brave://extensions`).
-2. Turn on **Developer mode**.
-3. Click **Load unpacked** and pick the `extension` folder of this repository.
-4. Pin **Voice Browser**. Its icon (or `Alt+J`) opens the side panel; the pill at the top turns green when the host,
-   `claude`, Jev and its keys are there ("ready, typing only" while dictation is not set up), and the activity list
-   says what is missing otherwise.
-
-### Upgrading from jev-voice
-
-The project was renamed from `jev-voice`. Pull the new code, run `bin/install` again and reload the extension
-(`chrome://extensions`, then the reload button). The script removes the old native host registration
-(`jev_voice.host`), moves `~/.config/jev-voice/env` to `~/.config/voice-browser/env` (the `JEV_VOICE_*` variables
-become `VOICE_BROWSER_*`) and `~/.local/state/jev-voice` to `~/.local/state/voice-browser`. The extension id does not
-change.
-
-### Try it without touching your browser
-
-```bash
-CHROME=/path/to/chromium bin/try
-```
-
-This opens a throwaway Chromium profile with the extension loaded, a demo site, and the panel in a tab (the panel then
-drives the last tab you used). Branded Google Chrome ignores `--load-extension`: use Chromium or Chrome for Testing.
 
 ## Use
 
