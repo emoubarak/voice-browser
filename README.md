@@ -1,19 +1,32 @@
-<p align="center"><img src="docs/icon.svg" width="72" alt=""></p>
+<div align="center">
 
-<h1 align="center">Voice Browser</h1>
+<img src="docs/icon.svg" width="64" alt="">
 
-**Say what you want done, and it happens in your own signed-in Chromium browser.**
+# voice-browser
 
-[![tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)
+**Run spoken or typed AI commands directly inside your signed-in Chromium browser, without `chrome.debugger` or remote-debugging ports.**
 
-- A side panel for spoken or typed commands, with your logins, cookies and language settings.
-- Ordinary extension APIs: no `chrome.debugger`, no remote-debugging port, no window jumping to the front.
-- Clicks that look irreversible wait for your approval (a word list, [not a guarantee](#safety)).
+[![Tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3a9bff)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3a9bff)
+![Engine](https://img.shields.io/badge/engine-any%20LLM%20or%20CLI-7c5cff)
 
-For Linux. The model you configure plans the command, [Jev](https://github.com/browser-use/jev-ultrafast) carries it
-out one action at a time, and the extension does the clicking.
+<p>
+  <a href="#install">Quick Start</a> ·
+  <a href="#what-it-does">How It Works</a> ·
+  <a href="#why-no-chromedebugger">Why No Debugger</a>
+</p>
 
-<p align="center"><img src="docs/panel.png" width="300" alt="The Voice Browser side panel after a typed command: plan in 3 s, Jev types into Wikipedia's search box, clicks Search, and the answer comes back in about 12 seconds"></p>
+<img src="docs/panel.png" width="300" alt="Voice Browser side panel executing a command in a signed-in Chromium tab">
+
+</div>
+
+---
+
+- **Side panel in your real browser:** keeps your logins, cookies, and language settings.
+- **Standard extension APIs only:** no `chrome.debugger`, no yellow debugging banner, no window stealing focus.
+- **Human confirmation on risky clicks:** irreversible actions wait for your approval ([safety limits](#safety)).
+- **Engine agnostic:** your configured LLM or CLI plans the goal, [Jev](https://github.com/browser-use/jev-ultrafast) executes step-by-step, and the extension clicks.
 
 ## Install
 
@@ -45,7 +58,7 @@ Load the extension once:
 2. Turn on **Developer mode**.
 3. Click **Load unpacked** and pick the `extension` folder of this repository.
 4. Pin **Voice Browser**. Its icon (or `Alt+J`) opens the side panel; the pill at the top turns green when the host,
-   `claude`, Jev and its keys are there ("ready, typing only" while dictation is not set up), and the activity list
+   your configured engine, Jev and its keys are ready ("ready, typing only" while dictation is not set up), and the activity list
    says what is missing otherwise.
 
 ### Upgrading from jev-voice
