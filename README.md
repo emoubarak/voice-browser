@@ -6,7 +6,7 @@
 
 **Run spoken or typed AI commands directly inside your signed-in Chromium browser, without `chrome.debugger` or remote-debugging ports.**
 
-[![Tests](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/emoubarak/voice-browser/actions/workflows/tests.yml)
+[![Tests](https://github.com/mahdidaemon/voice-browser/actions/workflows/tests.yml/badge.svg)](https://github.com/mahdidaemon/voice-browser/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3a9bff)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3a9bff)
 ![Engine](https://img.shields.io/badge/engine-any%20LLM%20or%20CLI-7c5cff)
@@ -35,7 +35,7 @@ Requirements: Linux, a Chromium-based browser (Chrome, Chromium, Brave, Edge, Vi
 for voice a recorder: `pw-record` (PipeWire), `parecord` (PulseAudio) or `arecord` (ALSA).
 
 ```bash
-git clone https://github.com/emoubarak/voice-browser && cd voice-browser
+git clone https://github.com/mahdidaemon/voice-browser && cd voice-browser
 bin/install          # Python environment, browser registration, config file
 ```
 
